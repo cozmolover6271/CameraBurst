@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Camera Burst</string>
+    <string name="service_desc">Shows a short animation when the camera opens. Only watches which app is in front; reads no screen content.</string>
+</resources>
