@@ -12,16 +12,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
-import android.graphics.RadialGradient
-import android.graphics.Shader
+import android.graphics.RectF
 import android.os.Build
 import android.os.SystemClock
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import android.view.animation.DecelerateInterpolator
-import kotlin.math.hypot
-import kotlin.math.max
+import android.view.animation.PathInterpolator
 
 class BurstService : AccessibilityService() {
 
@@ -31,8 +28,10 @@ class BurstService : AccessibilityService() {
         val CAMERA_PACKAGES = setOf("com.sec.android.app.camera")
         // Where the power button sits on the right edge (0.0 = top, 1.0 = bottom)
         const val ORIGIN_Y_FRACTION = 0.38f
-        // How long the effect lasts, in milliseconds
-        const val DURATION_MS = 550L
+        // How long the window takes to grow to full screen, in milliseconds
+        const val DURATION_MS = 520L
+        // How long the final fade into the real camera takes
+        const val FADE_MS = 180L
     }
 
     private var lastPackage: String? = null
@@ -88,6 +87,10 @@ class BurstService : AccessibilityService() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         )
+        if (Build.VERSION.SDK_INT >= 31) {
+            lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+            lp.blurBehindRadius = (30 * resources.displayMetrics.density).toInt()
+        }
         wm.addView(view, lp)
         overlay = view
         view.start { removeOverlay() }
@@ -100,44 +103,57 @@ class BurstService : AccessibilityService() {
         overlay = null
     }
 
-    /** A bright ring and glow grow out of the power-button edge and fade out.
-     *  White is used because the camera's own launch screen is mostly black. */
+    /** Like the iPhone camera launch: a small dark window pops out of the power-button
+     *  edge, grows into a full-screen rounded window while the screen behind it dims,
+     *  then fades away to reveal the real camera. */
     class BurstView(context: Context) : View(context) {
         private val density = resources.displayMetrics.density
-        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            color = Color.WHITE
-            strokeWidth = 10f * density
-        }
-        private val glow = Paint(Paint.ANTI_ALIAS_FLAG)
-        private var progress = 0f
+        private val windowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#0B0B0F") }
+        private val scrimPaint = Paint().apply { color = Color.BLACK }
+        private val rect = RectF()
+        private var t = 0f
 
         fun start(onEnd: () -> Unit) {
-            ValueAnimator.ofFloat(0f, 1f).apply {
+            val grow = ValueAnimator.ofFloat(0f, 1f).apply {
                 duration = DURATION_MS
-                interpolator = DecelerateInterpolator(1.4f)
-                addUpdateListener { progress = it.animatedValue as Float; invalidate() }
+                interpolator = PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
+                addUpdateListener { t = it.animatedValue as Float; invalidate() }
+            }
+            val fade = ValueAnimator.ofFloat(1f, 0f).apply {
+                duration = FADE_MS
+                addUpdateListener { alpha = it.animatedValue as Float }
                 addListener(object : AnimatorListenerAdapter() {
                     override fun onAnimationEnd(a: Animator) { onEnd() }
                 })
-                start()
             }
+            grow.addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(a: Animator) { fade.start() }
+            })
+            grow.start()
         }
 
+        private fun lerp(a: Float, b: Float) = a + (b - a) * t
+
         override fun onDraw(canvas: Canvas) {
-            val cx = width.toFloat()
-            val cy = height * ORIGIN_Y_FRACTION
-            val maxR = hypot(width.toFloat(), height.toFloat())
-            val r = max(progress * maxR, 1f)
-            val fade = 1f - progress * progress
-            glow.shader = RadialGradient(
-                cx, cy, r,
-                intArrayOf(Color.argb(0, 255, 255, 255), Color.argb((110 * fade).toInt(), 255, 255, 255)),
-                floatArrayOf(0.4f, 1f), Shader.TileMode.CLAMP
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val cy = h * ORIGIN_Y_FRACTION
+
+            // The screen behind dims as the window opens
+            scrimPaint.alpha = (115 * t).toInt()
+            canvas.drawRect(0f, 0f, w, h, scrimPaint)
+
+            // Starts as a small rounded window on the right edge, ends as the full screen
+            val startHalfH = h * 0.11f
+            val startLeft = w - w * 0.07f
+            rect.set(
+                lerp(startLeft, 0f),
+                lerp(cy - startHalfH, 0f),
+                w,
+                lerp(cy + startHalfH, h)
             )
-            canvas.drawCircle(cx, cy, r, glow)
-            ring.alpha = (255 * fade).toInt()
-            canvas.drawCircle(cx, cy, r, ring)
+            val radius = lerp(14f * density, 44f * density)
+            canvas.drawRoundRect(rect, radius, radius, windowPaint)
         }
     }
 }
