@@ -105,6 +105,9 @@ class MainActivity : AppCompatActivity() {
         column.addView(pill("Check for updates (${versionLabel()})", c(MR.attr.colorSecondaryContainer), c(MR.attr.colorOnSecondaryContainer)) {
             checkForUpdates()
         })
+        column.addView(pill("Try instant mode (opens camera)", c(MR.attr.colorSecondaryContainer), c(MR.attr.colorOnSecondaryContainer)) {
+            startActivity(Intent(this@MainActivity, BurstActivity::class.java))
+        })
         column.addView(pill("Toggle greyed out? Open app info", c(MR.attr.colorSurfaceContainerHighest), c(MR.attr.colorOnSurface)) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         })
@@ -121,11 +124,11 @@ class MainActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(24), dp(24), dp(24), dp(24))
         }
-        helpInner.addView(tv("How it works", MR.style.TextAppearance_Material3_TitleLarge, c(MR.attr.colorOnSurface), bold = true))
+        helpInner.addView(tv("Setup", MR.style.TextAppearance_Material3_TitleLarge, c(MR.attr.colorOnSurface), bold = true))
         listOf(
-            "1  Turn on Camera Burst in Accessibility settings.",
-            "2  Double-press the power button to open the camera.",
-            "3  A glowing ring bursts out from the power button side."
+            "Instant mode (best): Settings > Advanced features > Side button > Double press > Open app > Camera Burst Instant.",
+            "Backup mode: turn on Camera Burst in Accessibility. It plays once the camera window appears, so it is slower.",
+            "A glow sweeps out of the power button and the camera window bursts open."
         ).forEach {
             helpInner.addView(tv(it, MR.style.TextAppearance_Material3_BodyLarge, c(MR.attr.colorOnSurfaceVariant)).apply {
                 (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
@@ -192,16 +195,16 @@ class MainActivity : AppCompatActivity() {
         val onContainer = c(if (on) MR.attr.colorOnPrimaryContainer else MR.attr.colorOnErrorContainer)
         statusTitle.setTextColor(onContainer)
         statusSub.setTextColor(onContainer)
-        statusTitle.text = if (on) "You're all set" else "One more step"
-        statusSub.text = if (on) "Double-press the power button to open your camera."
-        else "Turn on Camera Burst in Accessibility settings."
+        statusTitle.text = if (on) "Backup mode is on" else "Almost there"
+        statusSub.text = if (on) "For instant mode, set your double-press to Camera Burst Instant."
+        else "Set your double-press to Camera Burst Instant, or turn on backup mode."
         badge.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(c(if (on) MR.attr.colorPrimary else MR.attr.colorError))
         }
         badgeText.text = if (on) "\u2713" else "!"
         badgeText.setTextColor(c(if (on) MR.attr.colorOnPrimary else MR.attr.colorOnError))
-        primary.text = if (on) "Test animation" else "Turn on"
+        primary.text = if (on) "Test backup animation" else "Turn on backup mode"
 
         if (lastState != on) {
             badge.scaleX = 0.5f

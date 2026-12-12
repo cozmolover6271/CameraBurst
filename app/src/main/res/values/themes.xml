@@ -1,3 +1,11 @@
 <resources>
     <style name="Theme.CameraBurst" parent="Theme.Material3.DayNight.NoActionBar" />
+
+    <!-- See-through full-screen window with no open/close animation, for instant mode -->
+    <style name="Theme.CameraBurst.Transparent" parent="@android:style/Theme.Translucent.NoTitleBar.Fullscreen">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>
