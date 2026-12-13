@@ -16,15 +16,26 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 
 /**
- * Instant mode. Set Samsung's side-button double press to open this activity.
- * It starts the animation the moment you press, then launches the real camera
- * and gets out of the way as soon as the camera is on screen.
+ * The app's only launcher entry.
+ *  - Tapped from the home screen: just opens the settings screen.
+ *  - Opened any other way (Samsung's side-button "Open app"): instant mode. It starts the
+ *    animation the moment you press, launches the real camera, and gets out of the way
+ *    as soon as the camera is on screen.
  */
 class BurstActivity : Activity() {
 
     companion object {
         @Volatile var lastLaunch = -100000L
         const val MAX_HOLD_MS = 2500L
+        // Set by the in-app test button so it plays even though it comes from this app
+        const val EXTRA_FORCE_INSTANT = "force_instant"
+        private val UI_CALLERS = setOf(
+            "com.sec.android.app.launcher",
+            "com.android.vending",
+            "com.google.android.packageinstaller",
+            "com.android.packageinstaller",
+            "com.samsung.android.packageinstaller"
+        )
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -33,6 +44,21 @@ class BurstActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        val caller = referrer?.host
+        val forced = intent.getBooleanExtra(EXTRA_FORCE_INSTANT, false)
+        val prefs = getSharedPreferences("camburst", MODE_PRIVATE)
+        if (!forced && isUiCaller(caller)) {
+            // Opened by tapping the icon (or installing): show the settings screen
+            prefs.edit().putString("uiCaller", caller ?: "unknown").apply()
+            startActivity(
+                Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            )
+            finish()
+            return
+        }
+        prefs.edit().putString("instantCaller", if (forced) "in-app test button" else (caller ?: "none")).apply()
         lastLaunch = SystemClock.elapsedRealtime()
 
         if (Build.VERSION.SDK_INT >= 27) {
@@ -70,6 +96,17 @@ class BurstActivity : Activity() {
             // Safety: never linger if the camera never takes over
             handler.postDelayed({ finish() }, MAX_HOLD_MS)
         }
+    }
+
+    private fun isUiCaller(caller: String?): Boolean {
+        if (caller == null) return false
+        if (caller == packageName || caller in UI_CALLERS) return true
+        val homes = try {
+            packageManager.queryIntentActivities(
+                Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0
+            ).map { it.activityInfo.packageName }
+        } catch (_: Exception) { emptyList() }
+        return caller in homes
     }
 
     private fun launchCamera() {

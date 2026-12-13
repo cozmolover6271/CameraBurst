@@ -1,19 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.HOME"/>
+        </intent>
+    </queries>
     <application
         android:label="@string/app_name"
         android:theme="@style/Theme.CameraBurst">
-        <activity android:name=".MainActivity" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
-        </activity>
+
+        <!-- The settings screen. Opened from BurstActivity when you tap the app icon. -->
+        <activity android:name=".MainActivity" android:exported="false"/>
+
+        <!-- The one launcher entry. Tapping the icon opens the settings screen;
+             a double-press mapped to this app plays the animation and opens the camera. -->
         <activity
             android:name=".BurstActivity"
             android:exported="true"
-            android:label="Camera Burst Instant"
+            android:label="@string/app_name"
             android:theme="@style/Theme.CameraBurst.Transparent"
             android:excludeFromRecents="true"
             android:noHistory="true"
@@ -25,6 +31,7 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+
         <service
             android:name=".BurstService"
             android:exported="true"

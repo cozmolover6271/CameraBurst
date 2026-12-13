@@ -106,7 +106,10 @@ class MainActivity : AppCompatActivity() {
             checkForUpdates()
         })
         column.addView(pill("Try instant mode (opens camera)", c(MR.attr.colorSecondaryContainer), c(MR.attr.colorOnSecondaryContainer)) {
-            startActivity(Intent(this@MainActivity, BurstActivity::class.java))
+            startActivity(
+                Intent(this@MainActivity, BurstActivity::class.java)
+                    .putExtra(BurstActivity.EXTRA_FORCE_INSTANT, true)
+            )
         })
         column.addView(pill("Toggle greyed out? Open app info", c(MR.attr.colorSurfaceContainerHighest), c(MR.attr.colorOnSurface)) {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
@@ -126,7 +129,7 @@ class MainActivity : AppCompatActivity() {
         }
         helpInner.addView(tv("Setup", MR.style.TextAppearance_Material3_TitleLarge, c(MR.attr.colorOnSurface), bold = true))
         listOf(
-            "Instant mode (best): Settings > Advanced features > Side button > Double press > Open app > Camera Burst Instant.",
+            "Instant mode (best): Settings > Advanced features > Side button > Double press > Open app > Camera Burst.",
             "Backup mode: turn on Camera Burst in Accessibility. It plays once the camera window appears, so it is slower.",
             "A glow sweeps out of the power button and the camera window bursts open."
         ).forEach {
@@ -136,6 +139,13 @@ class MainActivity : AppCompatActivity() {
         }
         help.addView(helpInner)
         column.addView(help)
+
+        val prefs = getSharedPreferences("camburst", MODE_PRIVATE)
+        column.addView(tv(
+            "Last instant launch: ${prefs.getString("instantCaller", "none yet")}\n" +
+                "Last icon launch: ${prefs.getString("uiCaller", "none yet")}",
+            MR.style.TextAppearance_Material3_BodySmall, c(MR.attr.colorOnSurfaceVariant)
+        ).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(16) })
 
         setContentView(ScrollView(this).apply { addView(column) })
     }
@@ -196,8 +206,8 @@ class MainActivity : AppCompatActivity() {
         statusTitle.setTextColor(onContainer)
         statusSub.setTextColor(onContainer)
         statusTitle.text = if (on) "Backup mode is on" else "Almost there"
-        statusSub.text = if (on) "For instant mode, set your double-press to Camera Burst Instant."
-        else "Set your double-press to Camera Burst Instant, or turn on backup mode."
+        statusSub.text = if (on) "For instant mode, set your double-press to open Camera Burst."
+        else "Set your double-press to open Camera Burst, or turn on backup mode."
         badge.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             setColor(c(if (on) MR.attr.colorPrimary else MR.attr.colorError))
